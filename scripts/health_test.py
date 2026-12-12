@@ -28,9 +28,6 @@ def seeded_data(root):
     put(root, "xs_forward_state.json", {"bar_ts": 1783656000000, "long": ["A"], "short": ["B"]})
     put(root, "xs_audit.json", {"as_of_ts": 1783656000000, "records": {"total": 0}})
     put(root, "perp_markets.json", {"updated": 1783656000000, "ctxs": {"A": {}}})
-    for name in ("perp_signals", "dex_signals"):
-        put(root, f"{name}.json", {"updated": "2026-07-10T03:00:00Z", "signals": [1]})
-    put(root, "desk/verdicts.json", {"date": "2026-07-10", "wallets": []})
 
 
 def test_health_marks_fresh_files_ok():

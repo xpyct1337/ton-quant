@@ -3,7 +3,7 @@
 Run: python scripts/paper_test.py"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from paper import decide_exit
+from paper import decide_exit, vetoed, BLACKLIST
 
 CFG = {"tp": 0.25, "sl": -0.07, "max_days": 5,
        "be_arm": 0.05, "be_floor": 0.005, "trail_arm": 0.10, "trail_gap": 0.05}
@@ -15,6 +15,11 @@ def t(name, cond, info=""):
     if cond: p += 1
     else: f += 1; print("FAIL:", name, info)
 
+# veto: a fired active factor or a blacklisted address blocks entry
+F = [{"id": "f", "expr": {"op": "div", "a": "tvl", "b": "mcap"}, "direction": "low_is_bad", "threshold": 0.05}]
+t("veto fires on thin liquidity", vetoed("X", {"tvl": 1.0, "mcap": 100.0}, {}, {}, F))
+t("no veto on healthy token", not vetoed("X", {"tvl": 50.0, "mcap": 100.0}, {}, {}, F))
+t("blacklist blocks", vetoed(next(iter(BLACKLIST)), {"tvl": 50.0, "mcap": 100.0}, {}, {}, []))
 # hold when flat and young
 t("hold flat young", decide_exit(CFG, E, 1.01, 1.01, 1, 0.0, 0.0, False) is None)
 # rug always wins

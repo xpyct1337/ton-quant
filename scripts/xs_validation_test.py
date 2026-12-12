@@ -25,6 +25,7 @@ def test_basket_never_drops_missing_leg():
     assert basket_outcome(pos, {"L": 11}, 0.001)["complete"] is False
     outcome = basket_outcome(pos, {"L": 11, "S": 9}, 0.001)
     assert outcome["complete"] and round(outcome["net"], 5) == 0.198
+    assert basket_outcome(pos, {"L": 11, "S": float("nan")}, 0.001)["complete"] is False
 
 
 def test_sharpe_diagnostic_is_bounded():

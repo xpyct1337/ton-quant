@@ -69,7 +69,8 @@ export async function loadSignals() {
 export async function liveRates(addrs) {
   try {
     const url = `${TONAPI}/rates?tokens=${addrs.join('%2C')}&currencies=usd`;
-    const r = await j(url, { headers: { Authorization: 'Bearer ' + TONAPI_KEY } });
+    // Keyed call returned nothing in prod (Live Δ showed n/a); /rates works without a key, so fall back.
+    const r = await j(url, { headers: { Authorization: 'Bearer ' + TONAPI_KEY } }).catch(() => j(url));
     const out = {};
     for (const a of addrs) {
       const p = r.rates?.[a]?.prices?.USD;
