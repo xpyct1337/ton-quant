@@ -1,90 +1,5 @@
 [
   {
-    "ts": "2026-07-18T06:13:03",
-    "action": "proposed",
-    "factor": {
-      "id": "f_5aa04323",
-      "expr": {
-        "op": "div",
-        "a": "tvl",
-        "b": "mcap"
-      },
-      "direction": "high_is_bad",
-      "threshold": 0.5,
-      "horizon": 7
-    },
-    "metrics": {},
-    "reason": "ok"
-  },
-  {
-    "ts": "2026-07-18T06:13:03",
-    "action": "rejected",
-    "factor": {
-      "id": "f_5aa04323",
-      "expr": {
-        "op": "div",
-        "a": "tvl",
-        "b": "mcap"
-      },
-      "direction": "high_is_bad",
-      "threshold": 0.5,
-      "horizon": 7
-    },
-    "metrics": {
-      "in_sample": {
-        "n": 2,
-        "losers": 1,
-        "wilson_lo": 9.5,
-        "sign_p": 1.0,
-        "avg": 0.2357
-      },
-      "oos": {
-        "n": 1,
-        "losers": 0,
-        "wilson_lo": 0.0,
-        "sign_p": 1.0,
-        "avg": 0.0454
-      },
-      "bar": 0.0151,
-      "passed": false
-    },
-    "reason": "failed gate"
-  },
-  {
-    "ts": "2026-07-18T06:13:25",
-    "action": "proposed",
-    "factor": {
-      "id": "f_5aa04323",
-      "expr": {
-        "op": "div",
-        "a": "tvl",
-        "b": "mcap"
-      },
-      "direction": "low_is_bad",
-      "threshold": 0.5,
-      "horizon": 7
-    },
-    "metrics": {},
-    "reason": "ok"
-  },
-  {
-    "ts": "2026-07-18T06:13:48",
-    "action": "proposed",
-    "factor": {
-      "id": "f_5aa04323",
-      "expr": {
-        "op": "div",
-        "a": "tvl",
-        "b": "mcap"
-      },
-      "direction": "low_is_bad",
-      "threshold": 0.5,
-      "horizon": 7
-    },
-    "metrics": {},
-    "reason": "ok"
-  },
-  {
     "ts": "2026-07-18T06:14:11",
     "action": "proposed",
     "factor": {
@@ -23966,6 +23881,42 @@
     "action": "demoted",
     "factor": {
       "id": "f_aa5f8a7f"
+    },
+    "metrics": {},
+    "reason": "revalidate: decayed"
+  },
+  {
+    "ts": "2026-12-12T18:02:56",
+    "action": "demoted",
+    "factor": {
+      "id": "f_6c6522ff"
+    },
+    "metrics": {},
+    "reason": "revalidate: decayed"
+  },
+  {
+    "ts": "2026-12-12T18:02:57",
+    "action": "demoted",
+    "factor": {
+      "id": "f_5aa04323"
+    },
+    "metrics": {},
+    "reason": "revalidate: decayed"
+  },
+  {
+    "ts": "2026-12-12T18:03:00",
+    "action": "demoted",
+    "factor": {
+      "id": "f_d28ffd9e"
+    },
+    "metrics": {},
+    "reason": "revalidate: decayed"
+  },
+  {
+    "ts": "2026-12-12T18:03:00",
+    "action": "demoted",
+    "factor": {
+      "id": "f_de36d975"
     },
     "metrics": {},
     "reason": "revalidate: decayed"
