@@ -3,7 +3,7 @@
 Run: python scripts/paper_test.py"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from paper import decide_exit
+from paper import decide_exit, vetoed, BLACKLIST, detect_signals, run_bot, BOTS
 
 CFG = {"tp": 0.25, "sl": -0.07, "max_days": 5,
        "be_arm": 0.05, "be_floor": 0.005, "trail_arm": 0.10, "trail_gap": 0.05}
@@ -15,6 +15,11 @@ def t(name, cond, info=""):
     if cond: p += 1
     else: f += 1; print("FAIL:", name, info)
 
+# veto: a fired active factor or a blacklisted address blocks entry
+F = [{"id": "f", "expr": {"op": "div", "a": "tvl", "b": "mcap"}, "direction": "low_is_bad", "threshold": 0.05}]
+t("veto fires on thin liquidity", vetoed("X", {"tvl": 1.0, "mcap": 100.0}, {}, {}, F))
+t("no veto on healthy token", not vetoed("X", {"tvl": 50.0, "mcap": 100.0}, {}, {}, F))
+t("blacklist blocks", vetoed(next(iter(BLACKLIST)), {"tvl": 50.0, "mcap": 100.0}, {}, {}, []))
 # hold when flat and young
 t("hold flat young", decide_exit(CFG, E, 1.01, 1.01, 1, 0.0, 0.0, False) is None)
 # rug always wins
@@ -38,5 +43,13 @@ t("time hold red trending", decide_exit(CFG, E, 0.96, 1.0, 5, 5.0, 1.0, False) i
 t("time exit red dead", decide_exit(CFG, E, 0.96, 1.0, 5, -1.0, -1.0, False) == "time")
 t("hard time cap at 2x", decide_exit(CFG, E, 0.96, 1.0, 10, 5.0, 5.0, False) == "time")
 
+# widened dip_reversal: -10% day on a liquid token with >5k holders
+DIP = {"sym": "X", "price": 0.9, "tvl": 60000, "vol24": 1000, "holders": 6000, "buys": 0, "sells": 0}
+t("dip_reversal widened", "dip_reversal" in [s for s, _ in detect_signals("X", DIP, [{"price": 1.0, "holders": 6000, "tvl": 60000}], {}, {}, "2026-12-12")])
+# probe bot trades at fixed size even when scores.json says noise (size 0)
+bot = {"cash": 1000.0, "positions": [], "trades": [], "equity": []}
+run_bot("rev", BOTS["rev"], bot, {"X": DIP}, {"X": [("dip_reversal", 1.5)]}, {}, "2026-12-12",
+        score_mults={"dip_reversal": (0.3, 0.0)})
+t("probe ignores score sizing", len(bot["positions"]) == 1, bot["positions"])
 print("\nPAPER: %d passed, %d failed" % (p, f))
 sys.exit(1 if f else 0)

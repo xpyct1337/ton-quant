@@ -131,7 +131,9 @@ def main():
             p1 = t1.get("price") if t1 else None
             if p0 and p1:
                 rets.append((p1 - p0) / p0 * 100)
-        val = round(sum(rets) / len(rets), 4) if rets else None
+        # ponytail: median, not mean. A few pumps drag the mean up, so the typical token
+        # (and every signal) "lost" ~1.8% over 3d and won 43% of the time on the old ruler.
+        val = round(statistics.median(rets), 4) if rets else None
         mkt_cache[key] = val
         return val
 

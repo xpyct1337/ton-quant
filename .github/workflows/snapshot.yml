@@ -28,14 +28,16 @@ jobs:
           : > /tmp/ton-quant-failed
           python scripts/flows.py || echo flows >> /tmp/ton-quant-failed
           python scripts/social.py || echo social >> /tmp/ton-quant-failed
-          python scripts/dex_signals.py || echo dex_signals >> /tmp/ton-quant-failed
           python scripts/forensics.py || echo forensics >> /tmp/ton-quant-failed
+          # deterministic desk (was the Mac LLM worker): calibration + daily factor revalidation
+          python scripts/desk_calibration.py || echo desk_calibration >> /tmp/ton-quant-failed
+          python scripts/desk_researcher.py --revalidate || echo desk_factors >> /tmp/ton-quant-failed
       - run: pip install --quiet numpy pandas requests
       - run: python scripts/xs_forward.py || echo xs_forward >> /tmp/ton-quant-failed
       - run: python scripts/xs_audit.py || echo xs_audit >> /tmp/ton-quant-failed
       - run: |
           python scripts/health.py --write --validate \
-            --checked snapshot wallets flows social forensics dex_signals signals xs_forward xs_audit \
+            --checked snapshot wallets flows social forensics signals xs_forward xs_audit \
             --failed $(tr '\n' ' ' < /tmp/ton-quant-failed)
       - run: |
           git config user.name "snapshot-bot"

@@ -119,8 +119,8 @@ def basket_outcome(open_pos, prices, fee):
 
     def missing(names):
         return [name for name in names if not isinstance(entry.get(name), (int, float))
-                or entry.get(name, 0) <= 0 or not isinstance(prices.get(name), (int, float))
-                or prices.get(name, 0) <= 0]
+                or not entry.get(name, 0) > 0 or not isinstance(prices.get(name), (int, float))
+                or not prices.get(name, 0) > 0]  # `not > 0` also rejects NaN
 
     missing_long, missing_short = missing(long), missing(short)
     if not long or not short or missing_long or missing_short:

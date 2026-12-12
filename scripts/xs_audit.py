@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Write a transparent, compact audit of the XS paper forward track record."""
-import json
+import json, math
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,7 +21,8 @@ def load(path, default):
 
 def build_audit(equity, state):
     records = equity.get("records", []) if isinstance(equity, dict) else []
-    records = [row for row in records if isinstance(row, dict) and isinstance(row.get("net"), (int, float))]
+    records = [row for row in records if isinstance(row, dict) and isinstance(row.get("net"), (int, float))
+               and math.isfinite(row["net"])]  # NaN rows broke the read-back check
     diagnostic = [row for row in records if all(isinstance(row.get(key), (int, float))
                   for key in ("long_gross", "short_gross", "fees"))]
     cumulative = 1.0

@@ -26,10 +26,8 @@ SPECS = {
     "signals": (30, lambda d: _dated(d / "signals" / "scores.json", "per_sig", "updated")),
     "xs_forward": (54, lambda d: _xs_forward(d)),
     "xs_audit": (54, lambda d: _xs_audit(d)),
-    "perp_markets": (3, lambda d: _dated(d / "perp_markets.json", "ctxs", "updated")),
-    "perp_signals": (6, lambda d: _dated(d / "perp_signals.json", "signals", "updated")),
-    "dex_signals": (6, lambda d: _dated(d / "dex_signals.json", "signals", "updated")),
-    "desk": (36, lambda d: _dated(d / "desk" / "verdicts.json", "wallets", "date")),
+    # ponytail: hourly cron actually lands every 8-18h (data-writers concurrency queue); 24h = really stale
+    "perp_markets": (24, lambda d: _dated(d / "perp_markets.json", "ctxs", "updated")),
 }
 
 

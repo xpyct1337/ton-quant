@@ -3,10 +3,10 @@
 
 Measures whether the desk's manipulation signal predicts bad forward outcomes,
 using ONLY data the pipeline already collects (dated snapshots + wash_ban dates).
-No LLM, no new fetches — cheap and reproducible (good for the passively-cooled Air).
+No LLM, no new fetches — cheap and reproducible; runs daily in the snapshot workflow.
 
 (a) feature backtest: across data/snapshots/*, bucket every token by its as-of
-    deterministic floor risk (desk.floor_risk on desk_features) and measure mean
+    deterministic floor risk (floor_risk below, on desk_features) and measure mean
     forward EXCESS return at +1/+3/+7d. Hypothesis: high < med < low.
 (b) verdict scoring: for journaled data/desk/verdicts/<date>.json whose +7d window
     elapsed, score token manip_risk vs realized forward excess return.
@@ -17,9 +17,24 @@ import json, os, sys, glob
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from desk_features import load, vol_auth, conc, load_aux, load_snaps, forward_excess  # noqa: E402
-from desk import floor_risk                      # noqa: E402
 
 HORIZONS = (1, 3, 7)
+
+
+def floor_risk(f):
+    """Deterministic manipulation floor (moved here from the removed LLM desk.py)."""
+    wash = f.get("wash", 0)
+    va = f.get("vol_auth", 1)
+    ce = f.get("co_entry", 0)
+    cc = f.get("conc", 0)
+    if wash >= 0.5:
+        return "high", "wash"                         # banned by wash detector
+    if ce >= 0.5 and va <= 0.4:
+        return "high", "coordinated_inauth"
+    if va <= 0.25 or cc >= 0.8:
+        return "med", "thin_liquidity"
+    return "low", None
+
 BUNDLE_THRESHOLD = 0.2
 BUNDLE_MIN_N = 10
 MOMENTUM_THRESHOLD = -0.1

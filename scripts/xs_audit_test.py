@@ -16,7 +16,13 @@ def test_new_rows_keep_components():
     assert audit["legs"]["mean_fees"] == .002
 
 
+def test_nan_rows_are_skipped():
+    audit = build_audit({"records": [{"net": float("nan"), "close_ts": 9}, {"net": .02, "close_ts": 10}]}, {})
+    assert audit["records"]["total"] == 1 and audit["performance"]["mean_net_per_hold"] == .02
+
+
 if __name__ == "__main__":
     test_legacy_rows_are_not_invented()
     test_new_rows_keep_components()
+    test_nan_rows_are_skipped()
     print("xs_audit tests: ok")
