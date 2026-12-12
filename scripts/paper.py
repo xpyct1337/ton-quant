@@ -34,6 +34,15 @@ BOTS = {
              "sig_cap": 3,
              "min_tvl": 20000, "min_holders": 500, "min_liq_ratio": 0.0, "min_turn": 0.5,
              "signals": ["flow_imbalance"]},
+    # Probe for 1-day reversals on liquid tokens: accum_div (tvl>=50k) and the widened
+    # dip_reversal were rank-positive in both halves at +1d but are not proven
+    # (~35 variants tried). Trades at fixed size, ignoring scores.json, to collect
+    # out-of-sample evidence from 2026-12-12 on.
+    "rev": {"pos": 100.0, "max_open": 6, "tp": 0.25, "sl": -0.25, "max_days": 1,
+            "be_arm": 0.05, "be_floor": 0.005, "trail_arm": 0.10, "trail_gap": 0.05,
+            "sig_cap": 3, "probe": True,
+            "min_tvl": 50000, "min_holders": 5000, "min_liq_ratio": 0.0, "min_turn": 0.0,
+            "signals": ["accum_div", "dip_reversal"]},
 }
 # ponytail: sl is a catastrophe stop only. Prices are marked once a day, so the old
 # -7%/-12% stops filled at ~-19% on gaps; aggr time exits had PF 1.25. Ceiling: an
@@ -200,13 +209,15 @@ def detect_signals(addr, t, hist, cats, wash_ban, today):
         past_vols = [h.get("vol24", 0) or 0 for h in hist]
         if past_prices and t["price"] > max(past_prices) * 1.02 and past_vols and vol > 2 * (sum(past_vols) / len(past_vols)):
             out.append(("breakout", 1.8))
-    if d1 is not None and d1 < -12 and t.get("holders", 0) > 10000 and tvl > 100000:
+    if d1 is not None and d1 < -8 and t.get("holders", 0) > 5000 and tvl > 50000:
         out.append(("dip_reversal", 1.5))
     if buys + sells >= 80 and buys / max(buys + sells, 1) >= 0.65:
         out.append(("flow_imbalance", 1.2))
     return out
 
 def run_bot(name, cfg, bot, toks, sig_map, prev_map, today, score_mults=None, fav_trust=None, veto=frozenset()):
+    if cfg.get("probe"):
+        score_mults = None
     still = []
     for p in bot["positions"]:
         t = toks.get(p["addr"])
@@ -305,6 +316,8 @@ def main():
     state = load("data/paper/bots.json", None)
     if state is None:
         state = {"wash_ban": {}, "bots": {n: {"cash": START_CASH, "positions": [], "trades": [], "equity": []} for n in BOTS}}
+    for n in BOTS:
+        state["bots"].setdefault(n, {"cash": START_CASH, "positions": [], "trades": [], "equity": []})
     toks = snap["tokens"]
     hist_snaps = [load("data/snapshots/%s.json" % d, {"tokens": {}})["tokens"] for d in dates[-8:-1]]
     prev_map = hist_snaps[-1] if hist_snaps else {}

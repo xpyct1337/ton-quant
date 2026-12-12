@@ -60,7 +60,7 @@ def main():
 
         # ---- impact-aware sizing (feature #4) ----
         bots = json.load(open(os.path.join(tmp, "data", "paper", "bots.json")))["bots"]
-        base_cap = {"cons": 100.0, "aggr": 150.0}
+        base_cap = {"cons": 100.0, "aggr": 150.0, "rev": 100.0}
         curtoks = cur["tokens"]
         IMP_CAP = 0.01
         def cap_size(tvl):  # max $ keeping CPMM impact <= 1%
@@ -80,8 +80,10 @@ def main():
         epos = [p for name, b in bots.items() if name == "cons" for p in b["positions"] if p["addr"] == "E"]
         checks.append((len(epos) == 1 and abs(epos[0]["size"] - 100.0) < 1e-6,
                        "deep pool E keeps full base size (sizing non-binding)"))
-        checks.append((all(p["signal"] == "flow_imbalance" for _, p in all_pos),
-                       "bots trade only flow_imbalance"))
+        checks.append((all(p["signal"] == "flow_imbalance" for n, p in all_pos if n != "rev"),
+                       "cons/aggr trade only flow_imbalance"))
+        checks.append((all(p["signal"] in ("accum_div", "dip_reversal") for n, p in all_pos if n == "rev"),
+                       "rev probe trades only reversal signals"))
 
         # ---- MIN_EFF_W noise filter ----
         # Inject scores.json marking hidden_buyer + momentum as noise (mult=0.3)
