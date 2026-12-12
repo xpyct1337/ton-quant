@@ -1,5 +1,7 @@
 import json, os, datetime
 from score import load
+from desk_features import series_feats, load_aux
+from desk_factors import apply_active, load_active
 
 START_CASH = 1000.0
 FEE = 0.003
@@ -9,19 +11,43 @@ MIN_VSCALE = 0.3
 MIN_POS = 25.0
 MIN_EFF_W = 0.5  # admit more candidates; safe because exits now protect downside
 
+# Dec 2026 review (141 closed trades, PF 0.59; 1398 scored signals): only flow_imbalance
+# on high-turnover pools (vol24/tvl >= 0.5) beat the market after costs (n=60, median
+# net +6.9%). Every other signal had median excess <= 0, so the bots trade only that;
+# detect_signals still journals everything so scores.json keeps learning.
+# Repeat losers in the journal (FRT, VICX, UTYA, Yoda) are blocked by address.
+BLACKLIST = {
+    "EQA1EIDrR33zgL21rwDIfGo7h4ETWieentUvg7jIT-3aP5GG",  # FRT
+    "EQDjplkzqXteTgrRYt7XtvXxoT-csLxhKtCbsGZmDAtmD4Ya",  # VICX
+    "EQBaCgUwOoc6gHCNln_oJzb0mVs79YG7wYoavh-o1ItaneLA",  # UTYA
+    "EQC7vuKEYLdC72YhUWt3AUVA-Oi66Q1DxTHXH7r6pXaV50j7",  # Yoda
+}
+
 BOTS = {
-    "cons": {"pos": 100.0, "max_open": 6, "tp": 0.25, "sl": -0.07, "max_days": 5,
+    "cons": {"pos": 100.0, "max_open": 6, "tp": 0.25, "sl": -0.25, "max_days": 5,
              "be_arm": 0.05, "be_floor": 0.005, "trail_arm": 0.10, "trail_gap": 0.05,
              "sig_cap": 2,
-             "min_tvl": 50000, "min_holders": 5000, "min_liq_ratio": 0.02,
-             "signals": ["hidden_buyer", "holders_surge", "accum_div", "liq_inflow"]},
-    "aggr": {"pos": 90.0, "max_open": 12, "tp": 0.50, "sl": -0.12, "max_days": 3,
+             "min_tvl": 50000, "min_holders": 5000, "min_liq_ratio": 0.02, "min_turn": 0.5,
+             "signals": ["flow_imbalance"]},
+    "aggr": {"pos": 90.0, "max_open": 12, "tp": 0.50, "sl": -0.25, "max_days": 3,
              "be_arm": 0.08, "be_floor": 0.01, "trail_arm": 0.15, "trail_gap": 0.10,
              "sig_cap": 3,
-             "min_tvl": 20000, "min_holders": 500, "min_liq_ratio": 0.0,
-             "signals": ["hidden_buyer", "holders_surge", "accum_div", "liq_inflow",
-                          "momentum", "breakout", "dip_reversal", "flow_imbalance"]},
+             "min_tvl": 20000, "min_holders": 500, "min_liq_ratio": 0.0, "min_turn": 0.5,
+             "signals": ["flow_imbalance"]},
 }
+# ponytail: sl is a catastrophe stop only. Prices are marked once a day, so the old
+# -7%/-12% stops filled at ~-19% on gaps; aggr time exits had PF 1.25. Ceiling: an
+# intraday stop check (data/intraday/, every 4h) is the upgrade if gaps still hurt.
+
+
+def vetoed(addr, t, snaps, aux, active):
+    """Active desk factors (walk-forward gated, revalidated daily) flag likely
+    underperformers; any fired factor blocks the entry."""
+    if addr in BLACKLIST:
+        return True
+    date = max(snaps) if snaps else None
+    feat = {**t, **(series_feats(snaps, date, addr) if date else {}), **aux.get(addr, {})}
+    return bool(apply_active(feat, active)[1])
 
 def impact(liq_usd, size):
     q = max(liq_usd / 2.0, 1.0)
@@ -180,7 +206,7 @@ def detect_signals(addr, t, hist, cats, wash_ban, today):
         out.append(("flow_imbalance", 1.2))
     return out
 
-def run_bot(name, cfg, bot, toks, sig_map, prev_map, today, score_mults=None, fav_trust=None):
+def run_bot(name, cfg, bot, toks, sig_map, prev_map, today, score_mults=None, fav_trust=None, veto=frozenset()):
     still = []
     for p in bot["positions"]:
         t = toks.get(p["addr"])
@@ -220,6 +246,8 @@ def run_bot(name, cfg, bot, toks, sig_map, prev_map, today, score_mults=None, fa
         if tvl < cfg["min_tvl"]: continue
         if t.get("holders", 0) < cfg["min_holders"]: continue
         if cfg["min_liq_ratio"] > 0 and mcap > 0 and tvl / mcap < cfg["min_liq_ratio"]: continue
+        if (t.get("vol24", 0) or 0) / tvl < cfg.get("min_turn", 0): continue
+        if addr in veto: continue
         trust = (fav_trust or {}).get(t["sym"], 1.0)  # smart-money consensus boost
         for sig, w in sigs:
             if sig in cfg["signals"]:
@@ -280,6 +308,10 @@ def main():
     toks = snap["tokens"]
     hist_snaps = [load("data/snapshots/%s.json" % d, {"tokens": {}})["tokens"] for d in dates[-8:-1]]
     prev_map = hist_snaps[-1] if hist_snaps else {}
+    snaps = {d: {"tokens": hs} for d, hs in zip(dates[-8:-1], hist_snaps)}
+    snaps[dates[-1]] = {"tokens": toks}
+    aux = load_aux().get(dates[-1], {})
+    active = load_active()
     sig_map = {}
     journal = []
     for a, t in toks.items():
@@ -294,9 +326,10 @@ def main():
                     "price": t.get("price"), "tvl": t.get("tvl"), "vol24": t.get("vol24"),
                     "holders": t.get("holders"),
                     "d1": round(d1, 2) if d1 is not None else None})
+    veto = {a for a in sig_map if vetoed(a, toks[a], snaps, aux, active)}
     summary = {}
     for name, cfg in BOTS.items():
-        mtm = run_bot(name, cfg, state["bots"][name], toks, sig_map, prev_map, today, score_mults, fav_trust)
+        mtm = run_bot(name, cfg, state["bots"][name], toks, sig_map, prev_map, today, score_mults, fav_trust, veto)
         summary[name] = round(mtm, 2)
     os.makedirs("data/signals", exist_ok=True)
     banned = sorted(a for a, d in state["wash_ban"].items()
@@ -318,7 +351,8 @@ def main():
           "journal:", len(journal), "equity:", summary,
           "score_mults:", score_mults if score_mults else "none",
           "zero_size:", noise if noise else "none",
-          "smart_trust:", fav_trust if fav_trust else "none")
+          "smart_trust:", fav_trust if fav_trust else "none",
+          "vetoed:", len(veto))
 
 if __name__ == "__main__":
     main()

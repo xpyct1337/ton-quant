@@ -29,7 +29,7 @@ def main():
             "B": {"sym": "BBB", "price": 1.12, "holders": 6100, "tvl": 85000, "vol24": 40000, "buys": 60, "sells": 40, "mcap": 2.2e6},
             "C": {"sym": "CCC", "price": 1.05, "holders": 1010, "tvl": 10000, "vol24": 50000, "buys": 30, "sells": 30, "mcap": 1e6},
             "D": {"sym": "DDD", "price": 0.95, "holders": 10300, "tvl": 100000, "vol24": 21000, "buys": 25, "sells": 25, "mcap": 2.8e6},
-            "E": {"sym": "EEE", "price": 1.005, "holders": 8050, "tvl": 75000, "vol24": 12000, "buys": 75, "sells": 15, "mcap": 2e6},
+            "E": {"sym": "EEE", "price": 1.005, "holders": 8050, "tvl": 75000, "vol24": 37500, "buys": 75, "sells": 15, "mcap": 2e6},
             "F": {"sym": "FFF", "price": 1.13, "holders": 1010, "tvl": 25000, "vol24": 20000, "buys": 80, "sells": 10, "mcap": 8e5}}}
         json.dump(prev, open(os.path.join(tmp, "data", "snapshots", yday + ".json"), "w"))
         json.dump(cur, open(os.path.join(tmp, "data", "snapshots", today + ".json"), "w"))
@@ -76,10 +76,12 @@ def main():
         fpos = [p for name, b in bots.items() if name == "aggr" for p in b["positions"] if p["addr"] == "F"]
         checks.append((len(fpos) == 1 and fpos[0]["size"] < 100,
                        "thin pool F sized down (<$100) vs $150 base"))
-        # deep pool A (tvl 210k) -> cons keeps full $100 base (impact non-binding)
-        apos = [p for name, b in bots.items() if name == "cons" for p in b["positions"] if p["addr"] == "A"]
-        checks.append((len(apos) == 1 and abs(apos[0]["size"] - 100.0) < 1e-6,
-                       "deep pool A keeps full base size (sizing non-binding)"))
+        # deep pool E (tvl 75k, turnover 0.5) -> cons keeps full $100 base (impact non-binding)
+        epos = [p for name, b in bots.items() if name == "cons" for p in b["positions"] if p["addr"] == "E"]
+        checks.append((len(epos) == 1 and abs(epos[0]["size"] - 100.0) < 1e-6,
+                       "deep pool E keeps full base size (sizing non-binding)"))
+        checks.append((all(p["signal"] == "flow_imbalance" for _, p in all_pos),
+                       "bots trade only flow_imbalance"))
 
         # ---- MIN_EFF_W noise filter ----
         # Inject scores.json marking hidden_buyer + momentum as noise (mult=0.3)
@@ -101,9 +103,8 @@ def main():
         aggr_pos = [p["signal"] for p in bots_noise["aggr"]["positions"]]
         checks.append(("hidden_buyer" not in cons_pos, "cons skips hidden_buyer when noise-suppressed (eff_w 0.9 < 1.0)"))
         checks.append(("momentum" not in aggr_pos, "aggr skips momentum when noise-suppressed (eff_w 0.3 < 1.0)"))
-        # accum_div w=2.8 * 1.0 (collecting default) = 2.8 >= 1.0 -> still allowed for aggr
-        checks.append(("accum_div" in aggr_pos or "holders_surge" in aggr_pos or len(aggr_pos) == 0,
-                       "aggr can still open non-noise signals (accum/holders_surge) or no eligible ones"))
+        # flow_imbalance is not noise-suppressed here -> aggr still trades it
+        checks.append(("flow_imbalance" in aggr_pos, "aggr still opens the non-noise flow_imbalance signal"))
 
         failed = 0
         for ok, label in checks:
